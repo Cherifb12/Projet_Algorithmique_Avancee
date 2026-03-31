@@ -1,0 +1,52 @@
+#!/bin/bash
+
+# nombre de tests à executer
+export trials=1
+
+# fichier pour stocker les resultats
+output_file="resultats_bash_heuristique_c.txt"
+rm -f "$output_file"
+
+# liste des configurations de points a tester
+point_configurations=(10 30 40 50 60 80 90 100) # exemple de nombres de points
+
+# description des antennes a utiliser
+rm -f tmpantennes.dat       # on supprime le fichier temporaire s il existe
+cat << FIN > tmpantennes.dat   
+antennes = {
+< 3.6, 120 >,
+< 1.4, 100 >,
+< 0.4, 10 >
+};
+FIN
+# compiler le fichier heuristique.c
+gcc -o heuristique heuristique.c
+
+#verification de la compilation
+if [ ! -f heuristique ]; then
+    echo "Erreur : La compilation du fichier heuristique.c a échoué   "   #message d erreur a afficher 
+    exit 1
+fi
+
+for points in "${point_configurations[@]}"; do
+    for i in $(seq $trials); do
+        rm -f tmpcouverture.dat  # on nettoie le fichier temporaire
+        cp tmpantennes.dat tmpcouverture.dat       
+        ./genPoints "$points" "$i" >> tmpcouverture.dat    # on génère les points et on les ajoute au fichier
+
+        # exécuter heuristique avec tmpcouverture.dat en entrée
+        ./heuristique tmpcouverture.dat > resultats_heuristique_c.res
+
+        # extraire le coût et le temps d'exécution du fichier résultat
+        cost=$(sed -n '1p' resultats_heuristique_c.res)   # récupère le coût (première ligne)
+        execution_time=$(sed -n '2p' resultats_heuristique_c.res)  # récupère le temps d'exécution (deuxième ligne)
+        points_covered=$(tail -n +3 resultats_heuristique_c.res)  # récupère les points couverts (les lignes suivantes)
+        # enregistrer les résultats dans le fichier de sortie
+        echo "Une configuration avec   : $points points, Test num $i : Temps = $execution_time, Coût = $cost" >> "$output_file"
+        echo "les points couverts sont  :" >> "$output_file"
+        echo "$points_covered" >> "$output_file"
+        echo "-----------------------------------------------------------------------------------------------------------------" >> "$output_file"  #ligne de separation 
+    done
+done
+
+

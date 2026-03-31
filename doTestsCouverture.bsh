@@ -1,0 +1,48 @@
+#!/bin/bash
+
+# Configuration CPLEX
+export cplexdir=/home/commun_depinfo/enseignants/lemarchand/CPLEX_Studio126
+export LD_LIBRARY_PATH="$cplexdir"/opl/lib/x86-64_linux/static_pic/:"$cplexdir"/opl/lib/x86-64_linux/shared_pic:"$cplexdir"/opl/bin/x86-64_linux/:"$cplexdir"/cplex/lib/x86-64_linux/static_pic/
+export oplrun="$cplexdir"/opl/bin/x86-64_linux/oplrun
+
+# Nombre de tests par configuration
+export trials=1
+# fichier ou seront enregistrés les résultats
+output_file="resultats_heuristique_opl.txt"
+rm -f "$output_file"
+
+# liste des configurations de points a tester
+point_configurations=(10 30 40 50 60 80 90 100)  # différentes tailles de jeux de donnees
+
+# création du fichier temporaire qui contient les antennes
+rm -f tmpantennes.dat    # on supprime l'ancien fichier s'il existe
+cat << FIN > tmpantennes.dat
+antennes = {
+< 3.6, 120 >,
+< 1.4, 100 >,
+< 0.4, 10 >
+};
+FIN
+# boucle sur chaque configuration de points
+for points in "${point_configurations[@]}"; do
+    for i in $(seq $trials); do
+        rm -f tmpcouverture.dat    # on enlève l'ancien fichier s'il existe
+        cp tmpantennes.dat tmpcouverture.dat
+        ./genPoints "$points" "$i" >> tmpcouverture.dat    # on génère les points et on les ajoute
+
+        # on execute le modèle heuristique avec oplrun
+        $oplrun couv2heuristique.mod tmpcouverture.dat
+
+        # récupérer les résultats du fichier de sortie de opl
+        cost=$(sed -n '1p' couv2.res)          # le cout 
+        execution_time=$(sed -n '2p' couv2.res) # le temps d execution 
+        points_covered=$(tail -n +3 couv2.res)  # les points couverts 
+
+        # enregistrer les résultats dans le fichier de sortie
+        echo "une configuration avec  : $points points, Test $i : Temps = $execution_time secondes, Coût = $cost" >> "$output_file"
+        echo "les points couverts :" >> "$output_file"
+        echo "$points_covered" >> "$output_file"
+        echo "----------------------------------------------------------------------------------------------------" >> "$output_file"
+    done
+done
+
